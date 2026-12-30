@@ -1,12 +1,26 @@
-
+import pool from './database.js';
 import 'dotenv/config';
 import express from 'express';
 import session from 'express-session';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import crypto from 'node:crypto';
-
+import 'dotenv/config';
 const app = express();
+async function initializeDatabase() {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS products (
+      id SERIAL PRIMARY KEY,
+      name VARCHAR(150) NOT NULL,
+      image TEXT,
+      description TEXT NOT NULL,
+      price NUMERIC(10,2) NOT NULL DEFAULT 0,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    )
+  `);
+
+  console.log('Base de datos de productos preparada.');
+}
 const PORT = Number(process.env.PORT || 3001);
 
 app.set('trust proxy', 1);
@@ -177,6 +191,12 @@ app.get('*', (_req, res) => {
   res.sendFile(path.join(dist, 'index.html'));
 });
 
-app.listen(PORT, () => {
-  console.log(`CUXIAL STORE escuchando en el puerto ${PORT}`);
-});
+initializeDatabase()
+  .then(() => {
+    app.listen(PORT, () => {
+      console.log(`CUXIAL STORE escuchando en el puerto ${PORT}`);
+    });
+  })
+  .catch(error => {
+    console.error('Error conectando la base de datos:', error);
+  });
