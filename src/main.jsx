@@ -7,7 +7,10 @@ function App() {
   const [user, setUser] = useState(null);
   const [isAdmin, setIsAdmin] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [products, setProducts] = useState([]);
+  const [productLoading, setProductLoading] = useState(true);
 
+  // Cargar cuenta de Discord
   useEffect(() => {
     fetch('/api/me')
       .then(response => response.json())
@@ -21,6 +24,15 @@ function App() {
       .finally(() => setLoading(false));
   }, []);
 
+  // Cargar productos de la base de datos
+  useEffect(() => {
+    fetch('/api/products')
+      .then(response => response.json())
+      .then(data => setProducts(data.products || []))
+      .catch(error => console.error('Error cargando productos:', error))
+      .finally(() => setProductLoading(false));
+  }, []);
+
   return (
     <div>
       <header className="navbar">
@@ -32,14 +44,14 @@ function App() {
           <a href="https://discord.gg/HuxSKXPc4">Discord</a>
 
           {loading ? (
-            <span> Cargando...</span>
+            <span>Cargando...</span>
           ) : user ? (
             <div className="login">
               <img
                 src={
                   user.avatar
                     ? `https://cdn.discordapp.com/avatars/${user.id}/${user.avatar}.png`
-                    : `https://cdn.discordapp.com/embed/avatars/0.png`
+                    : 'https://cdn.discordapp.com/embed/avatars/0.png'
                 }
                 alt="Avatar"
                 width="32"
@@ -59,15 +71,20 @@ function App() {
       <main>
         <section className="hero" id="inicio">
           <p className="tag">LA TIENDA DEFINITIVA DE MTA:SA</p>
+
           <h1>
             ELEVA TU SERVIDOR<br />
             <span>AL SIGUIENTE NIVEL.</span>
           </h1>
+
           <p className="description">
             Scripts exclusivos para transformar tu servidor MTA:SA.
             Calidad, rendimiento y estilo en un solo lugar.
           </p>
-          <a className="buy" href="#tienda">EXPLORAR TIENDA</a>
+
+          <a className="buy" href="#tienda">
+            EXPLORAR TIENDA
+          </a>
         </section>
 
         <section className="store" id="tienda">
@@ -75,29 +92,28 @@ function App() {
           <h2>NUESTROS <span>SCRIPTS</span></h2>
 
           <div className="products">
-            <article className="product">
-              <div className="product-icon">⚙️</div>
-              <h3>Scripts de sistemas</h3>
-              <p>Sistemas personalizados para tu servidor.</p>
-              <span className="price">Consultar precio</span>
-              <a href="https://discord.gg/HuxSKXPc4">CONSULTAR</a>
-            </article>
+            {productLoading ? (
+              <p>Cargando productos...</p>
+            ) : products.length === 0 ? (
+              <p>Próximamente nuevos scripts.</p>
+            ) : (
+              products.map(product => (
+                <article className="product" key={product.id}>
+                  {product.image ? (
+                    <img src={product.image} alt={product.name} />
+                  ) : (
+                    <div className="product-icon">⚙️</div>
+                  )}
 
-            <article className="product">
-              <div className="product-icon">🚘</div>
-              <h3>Scripts de vehículos</h3>
-              <p>Funciones y herramientas para vehículos.</p>
-              <span className="price">Consultar precio</span>
-              <a href="https://discord.gg/HuxSKXPc4">CONSULTAR</a>
-            </article>
-
-            <article className="product">
-              <div className="product-icon">🛡️</div>
-              <h3>Scripts de administración</h3>
-              <p>Herramientas para gestionar tu comunidad.</p>
-              <span className="price">Consultar precio</span>
-              <a href="https://discord.gg/HuxSKXPc4">CONSULTAR</a>
-            </article>
+                  <h3>{product.name}</h3>
+                  <p>{product.description}</p>
+                  <span className="price">${product.price}</span>
+                  <a href="https://discord.gg/HuxSKXPc4">
+                    CONSULTAR
+                  </a>
+                </article>
+              ))
+            )}
           </div>
         </section>
       </main>
