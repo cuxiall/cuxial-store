@@ -147,6 +147,7 @@ app.get('/api/me', (req, res) => {
   });
 });
 
+import multer from 'multer';
 function requireLogin(req, res, next) {
   if (!req.session.user) {
     return res.status(401).json({ error: 'Inicia sesión con Discord.' });
@@ -186,7 +187,114 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const dist = path.resolve(__dirname, '../dist');
 
 app.use(express.static(dist));
+import fs from 'fs';
 
+
+const uploadDir = path.join(process.cwd(), 'uploads');
+
+if (!fs.existsSync(uploadDir)) {
+  fs.mkdirSync(uploadDir, { recursive: true });
+}
+
+const storage = multer.diskStorage({
+  destination: (_req, _file, cb) => {
+    cb(null, uploadDir);
+  },
+  filename: (_req, file, cb) => {
+    const extension = path.extname(file.originalname);
+    cb(null, `${Date.now()}${extension}`);
+  }
+});
+
+const upload = multer({ storage });
+
+// Mostrar productos
+app.get('/api/products', async (_req, res) => {
+  try {
+    const result = await pool.query(
+      'SELECT * FROM products ORDER BY id DESC'
+    );
+    res.json({ products: result.rows });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: 'Error al cargar productos' });
+  }
+});
+
+// Mostrar imágenes
+app.use('/uploads', express.static(uploadDir));
+
+// Agregar productos
+app.post('/api/admin/products', requireAdmin, upload.single('image'), async (req, res) => {
+  try {
+    const { name, description, price } = req.body;
+
+    if (!name || !description || price === undefined || price === '') {
+      return res.status(400).json({ error: 'Completa todos los campos' });
+    }
+
+    const image = req.file ? `/uploads/${req.file.filename}` : null;
+
+    const result = await pool.query(
+      `INSERT INTO products (name, image, description, price)
+       VALUES ($1, $2, $3, $4)
+       RETURNING *`,
+      [name, image, description, price]
+    );
+
+    res.status(201).json({ product: result.rows[0] });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: 'Error al guardar el producto' });
+  }
+});
+
+// Editar productos
+app.put('/api/admin/products/:id', requireAdmin, upload.single('image'), async (req, res) => {
+  try {
+    const { name, description, price } = req.body;
+    const image = req.file ? `/uploads/${req.file.filename}` : null;
+
+    const result = await pool.query(
+      `UPDATE products
+       SET name = COALESCE($1, name),
+           description = COALESCE($2, description),
+           price = COALESCE($3, price),
+           image = COALESCE($4, image)
+       WHERE id = $5
+       RETURNING *`,
+      [name || null, description || null, price || null, image, req.params.id]
+    );
+
+    if (!result.rows.length) {
+      return res.status(404).json({ error: 'Producto no encontrado' });
+    }
+
+    res.json({ product: result.rows[0] });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: 'Error al editar el producto' });
+  }
+});
+
+// Eliminar productos
+app.delete('/api/admin/products/:id', requireAdmin, async (req, res) => {
+  try {
+    const result = await pool.query(
+      'DELETE FROM products WHERE id = $1 RETURNING id',
+      [req.params.id]
+    );
+
+    if (!result.rows.length) {
+      return res.status(404).json({ error: 'Producto no encontrado' });
+    }
+
+    res.json({ message: 'Producto eliminado' });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: 'Error al eliminar el producto' });
+  }
+});
 app.get('*', (_req, res) => {
   res.sendFile(path.join(dist, 'index.html'));
 });
