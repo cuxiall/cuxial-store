@@ -1,18 +1,58 @@
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import './styles.css';
 
 function App() {
+  const [user, setUser] = useState(null);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    fetch('/api/me')
+      .then(response => response.json())
+      .then(data => {
+        setUser(data.user);
+        setIsAdmin(data.isAdmin);
+      })
+      .catch(error => {
+        console.error('Error cargando cuenta:', error);
+      })
+      .finally(() => setLoading(false));
+  }, []);
+
   return (
     <div>
       <header className="navbar">
         <h2>CUXIAL <span>STORE</span></h2>
+
         <nav>
           <a href="#inicio">Inicio</a>
           <a href="#tienda">Tienda</a>
           <a href="https://discord.gg/HuxSKXPc4">Discord</a>
-          <a className="login" href="/auth/discord">Iniciar sesión</a>
+
+          {loading ? (
+            <span> Cargando...</span>
+          ) : user ? (
+            <div className="login">
+              <img
+                src={
+                  user.avatar
+                    ? `https://cdn.discordapp.com/avatars/${user.id}/${user.avatar}.png`
+                    : `https://cdn.discordapp.com/embed/avatars/0.png`
+                }
+                alt="Avatar"
+                width="32"
+                style={{ borderRadius: '50%', verticalAlign: 'middle' }}
+              />
+              <span>{user.global_name || user.username}</span>
+              {isAdmin && <span> 👑 ADMIN</span>}
+            </div>
+          ) : (
+            <a className="login" href="/auth/discord">
+              Iniciar sesión
+            </a>
+          )}
         </nav>
       </header>
 
